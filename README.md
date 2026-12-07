@@ -12,6 +12,7 @@ A collection of curated skills for agents.
 | [Python best practices](skills/python-best-practices/SKILL.md) | Write idiomatic Python and configure modern project tooling. |
 | [Tailcat](skills/tailcat/SKILL.md) | A networking Swiss Army knife from the creators of Tailscale, combining netcat’s flexibility with Tailscale’s connectivity. |
 | [TypeScript best practices](skills/typescript-best-practices/SKILL.md) | Write readable TypeScript, reject common antipatterns, and configure modern project tooling. |
+| [UI patterns antislop](skills/ui-patterns-antislop/SKILL.md) | Eliminate AI-generated UI, visual, layout, typography, motion, and copy clichés. |
 | [Windows application installer](skills/windows-click-through-installer/SKILL.md) | Package apps for Windows with guided setup, upgrades, and uninstallation. |
 | [Writing a README](skills/writing-a-readme/SKILL.md) | Create or revise a project README. |
 
