@@ -1,101 +1,86 @@
 ---
 name: pr-descriptions
-description: "Writes and edits concise PR descriptions before opening a pull request, explaining what changed, why it matters, and how the implementation solves it. Use when drafting, revising, or reviewing a PR description in preparation for opening a pull request."
+description: Write, revise, or review pull request titles and descriptions. Explain the change, motivation, and design for maintainers, including how to review large features. Use when preparing a PR or editing an existing one.
 ---
 
-# PR Descriptions
+# PR descriptions
 
-Use this skill when writing or editing a PR description before opening a pull request.
+Write for a maintainer who knows the project but hasn't studied this diff. Lead with the outcome. Spend their attention on what changed, why, and what they need to judge. Skip familiar concepts, routine mechanics, and facts already clear from the title. Use declarative voice: “The parser now checks the entire buffer,” not “Check the entire buffer.”
 
-## Purpose
+## Establish what the PR contains
 
-A PR description is a review aid, not an activity log. Give a maintainer enough context to decide why the change belongs, understand the design, and check that the implementation addresses the problem.
+- For an existing PR, inspect its actual base, head, and changed files. For a proposed branch PR, establish the target branch and inspect the changes since the merge base (`git diff <base>...<head>`). A clean working tree says nothing about the branch diff.
+- If drafting for uncommitted work, establish which staged, unstaged, and new files belong. Don't attribute unrelated local edits to the PR.
+- Read the repository's contribution instructions and PR template. Trace changed behavior through callers, implementation, and tests. Use the issue or design discussion for intent. If you're missing the reason for a consequential decision, ask rather than invent a rationale.
+- Match title and issue-linking conventions. Name the affected behavior and result. Don’t start with “This PR.”
 
-Every description must cover:
+## Choose what to explain
 
-- **What:** the behavior or system boundary that changes.
-- **Why:** the concrete problem and its consequence. Explain the impact chain instead of stopping at labels such as “security,” “correctness,” or “cleanup.”
-- **How:** the mechanism that fixes the problem and the important responsibilities or invariants it preserves.
+Use the questions that fit the contribution. These are not mandatory headings. A new capability does not need a fictional bug to justify it.
 
-Use headings only when they improve scanning. A short PR may cover all three in two paragraphs. A larger PR may use descriptive headings and focused bullets.
+| Change | Questions the description should answer |
+| --- | --- |
+| Bug fix | What triggers the failure? What does the user observe? Why did it happen, and how does the fix prevent it? |
+| Feature | What can someone do now? Show a representative use. How does it fit existing behavior? |
+| Refactor | What was difficult to change or reason about? Which responsibilities moved, which stayed put, and what behavior must remain unchanged? |
+| Performance | What workload improved, relative to what baseline? Give comparable measurements, the mechanism, and the cases where it doesn't help or costs more. Without measurements, describe the work avoided rather than claiming a speedup. |
+| Breaking change | Who is affected? Why is the break necessary? Show the old and new usage and any migration order. |
+| Security fix | What boundary failed, what consequence follows, and where is the rule now enforced? Follow the project's disclosure policy. |
+| Dependency, build, or documentation | Why this change now? What changes for consumers, contributors, or readers? Mention version or setup changes they must act on. |
 
-## Gather facts first
+## Make the change easy to scan
 
-Read the diff, related issue, and relevant surrounding code before drafting. Establish:
+- Keep a causal explanation together in short prose. When the paragraph switches from motivation to design, migration, or another independent concern, split it at that transition.
+- Use descriptive headings for questions a reviewer will revisit. “How retries avoid duplicate charges” says more than “Implementation details.” A small fix may need no headings.
+- Use bullets for independently checkable changes or guarantees. Use tables when the same comparison repeats across rows. Don't turn a single argument into sentence-by-sentence bullets.
+- Show usage or migration with a small snippet. For visual changes, show the affected interaction or comparable before/after views. Never fabricate screenshots, measurements, or verification results.
+- Follow required template fields. Otherwise omit file inventories, implementation chronology, routine CI output, and test diaries. Include verification when it answers a review question, such as whether rollback actually undoes an earlier write.
 
-1. previous behavior.
-2. concrete consequence or maintenance cost.
-3. root cause or missing boundary.
-4. behavior after the change.
-5. implementation strategy and responsibility split.
-6. non-obvious limitations, migration requirements, or risks a reviewer must evaluate.
+## Explain a large feature's design
 
-Do not infer motivation, impact, or verification that the available evidence does not support.
+Give the reviewer a way into a large diff, not a tour of it. Pick the path that best exposes the design decision or risk. These are drafting questions, not required sections:
 
-## Draft for maintainers
+1. Identify the entry point, where control or data crosses boundaries, who owns state and effects, and how the result reaches the caller.
+2. Explain the consequential design choices. For a wrapper, identify what it enforces and what remains delegated. Describe the failure path that could invalidate the design. Use a short flow diagram if it makes a branch or handoff easier to follow.
+3. Give a reading order through the diff. Point to actual paths or symbols and say what to establish at each stop. Integrate these pointers into the design explanation when that avoids a second list. Link a longer design document for detail without outsourcing the central argument to it.
 
-- Lead with the behavior change, not “This PR” or a restatement of the title.
-- Describe the submitted change in declarative voice. Write “X now does Y,” not imperative instructions such as “Add X” or “Replace Y.”
-- Explain why the old behavior matters before spending words on implementation details.
-- Include technical detail that lets a reviewer evaluate sufficiency. Omit line-by-line narration.
-- When wrapping or replacing existing behavior, name each layer and state what the new layer enforces and what remains delegated.
-- Prefer concrete nouns and observable consequences. Avoid vague terms such as “safe,” “robust,” “better,” “normal,” or “the original implementation” without explanation.
-- Keep one authoritative explanation of each idea. Remove repeated summaries and bullets that restate nearby prose.
-- Prefer ordinary punctuation and direct sentences. Do not compress separate ideas with semicolons or em dashes.
+## Worked examples
 
-## Omit routine material
+These examples are hypothetical. Derive paths, behavior, and guarantees from the actual change.
 
-Do not add sections merely because PR templates often contain them.
+### Small fix: Preserve executable permissions when extracting releases
 
-Omit by default:
+> The extractor now applies the executable bits stored in each archive entry. Previously, installation succeeded but the installed command failed with `Permission denied` because newly created files lacked those bits.
+>
+> The extractor still discards setuid and setgid bits.
 
-- test and verification diaries.
-- generated lists of changed files.
-- boilerplate compatibility sections when behavior is unchanged.
-- implementation chronology.
-- exhaustive edge-case inventories.
-- claims that CI will prove automatically.
+### Feature: Run tool calls from agent scripts
 
-Include testing, rollout, compatibility, screenshots, or migration details only when they expose a reviewer decision, unusual risk, manual requirement, or limitation that is not evident from the change itself.
+> Agents can filter tool results in JavaScript before returning them to the model. A CI investigation can now return just the failed runs instead of putting every report in context.
+>
+> **Where permissions apply**
+>
+> Each script runs in a fresh QuickJS runtime. Its tool bindings call the existing host dispatcher with the originating session's permissions. The script never receives the service credentials.
+>
+> **Review path**
+>
+> - `runtime/toolBridge.ts`: follow `tools.getReport()` into `dispatchTool`. The key question is whether a nested call can bypass approval.
+> - `tests/code-mode.integration.ts`: the denial case checks that the handler never runs, not just that the script sees an error.
+>
+> **Retry limitation:** An uncaught error stops the script but doesn't undo earlier writes. Retrying the whole script can repeat them.
 
-## Title
+### Refactor: Separate session persistence from model execution
 
-Use a specific outcome-oriented title. Name the affected behavior and the intended result. Avoid generic titles such as “Fix issue,” “Improve handling,” or “Refactor code.” Match the repository's capitalization and issue-linking conventions.
+> Adding a storage backend previously required changing the model loop. The loop now depends on `SessionStore`, with the existing filesystem implementation as the default.
+>
+> | Responsibility | Before | After |
+> | --- | --- | --- |
+> | Model turns and tool ordering | `AgentLoop` | `AgentLoop` |
+> | Transcript encoding and atomic writes | `AgentLoop` | `FileSessionStore` |
+> | Session lookup and recovery | `AgentLoop` | `SessionStore` |
+>
+> Existing transcripts remain readable without migration. If a write fails, the previous session remains available for recovery.
 
-## Review pass
+## Review the draft
 
-Before presenting the draft, ask:
-
-1. Can a maintainer explain what changes after reading it once?
-2. Does the reason establish a concrete consequence and why the change should merge?
-3. Does the implementation description show why the fix is sufficient without walking through every line?
-4. Are important boundaries, preserved mechanics, and deliberate behavior changes explicit?
-5. Can any sentence, heading, bullet, or adjective be removed without losing useful information?
-6. Is every claim grounded in the diff, issue, source, or observed behavior?
-
-## Rewrite examples
-
-```text
-Bad:
-This PR improves cache handling. It updates the cache key and adds invalidation.
-Testing was performed locally.
-
-Good:
-Role changes could leave cached permissions active until the entry expired because
-cache keys did not include the role revision. Include the revision in each key and
-invalidate entries when roles change, while retaining the existing eviction and TTL rules.
-```
-
-```text
-Bad:
-Refactor the parser to be safer and handle edge cases.
-
-Good:
-The parser stopped at the first NUL byte, but the downstream decoder processed the
-full buffer. Scan the explicit buffer length before delegation so no unchecked suffix
-reaches the decoder. The decoder still owns syntax validation and output construction.
-```
-
-## Final standard
-
-The shortest acceptable PR description is the one that still covers what changed, why it matters, and how the implementation addresses it. Concision is removal of waste, not removal of context.
+Read just the title, opening, and headings. Can a maintainer identify the change and locate each major concern? Then follow the strongest claim back to the diff. For example, a new permission check on direct calls doesn't establish that nested calls pass through it. Narrow unsupported claims and restore missing reasoning. Cut anything a maintainer could skip without changing their understanding or review. Don't add a summary that repeats the body.

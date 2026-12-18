@@ -175,8 +175,8 @@ Exercise the relevant user-visible paths:
 | --- | --- |
 | Fresh interactive install | Wizard opens, the intended files install, and per-user registration is created without elevation. |
 | Startup selection | Its default matches the intended experience; opt-out removes startup; upgrades preserve the choice. |
-| Launch on completion | The installed app actually starts and reaches its normal usable state. |
-| Existing running app | Upgrade closes only the matching installation and replaces it successfully. |
+| Launch on completion | Verify the running executable’s path is the installed copy. Exercise an operation that needs the packaged files, such as opening a bundled template or using a tray action. A process can stay alive behind a missing-resource error. |
+| Existing running app | Upgrade between distinguishable builds. Confirm only the matching installation closes. Compare the installed payload with the new build using a hash or build ID, then relaunch from the shortcut and verify which build runs. A changed Installed Apps version alone proves neither replacement nor launch. |
 | Edited configuration | Settings survive upgrade and remain usable. |
 | Uninstall | The app closes; installed files, shortcuts, and uninstall registration are removed; user settings follow the chosen preservation policy. |
 | Failed build or packaging | The builder exits unsuccessfully and leaves an existing completed installer and checksum unchanged. |

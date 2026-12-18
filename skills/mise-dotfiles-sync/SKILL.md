@@ -18,7 +18,7 @@ Keep selected dotfiles synchronized across machines using mise’s built-in file
 - Git installed.
 - A private repository and persistent read/write Git authentication on every machine, usable by the background service.
 
-Before running the recipes, check `mise bootstrap --help` and `mise bootstrap dotfiles --help` against the installed version. Use the [official adoption guide](https://mise.jdx.dev/bootstrap/from-repository.html) for enrolling another machine from shared history.
+Check `mise dot --help` and `mise bootstrap --help` against the installed release. Use the [adoption guide](https://mise.jdx.dev/bootstrap/from-repository.html) for shared history, not a checkout of global configuration.
 
 ## Select the files and their contents
 
@@ -29,40 +29,38 @@ Before running the recipes, check `mise bootstrap --help` and `mise bootstrap do
 
 For example, `~/.agents/skills/example` can point to `~/dev/skills/skills/example`. Sharing only the discovery link does not share `SKILL.md` or its references. Ensure the source exists on the destination machine and that the link resolves there. Recreate machine-specific absolute links for the destination rather than copying another machine's path.
 
+## Before tracking or connecting
+
+Run `mise dot status`, `mise dot paths`, and `mise dot history`. Identify any existing origin and automatic sharing before changing tracked paths. Tracking immediately saves history and an existing watcher may publish it.
+
+- Preview each path with `mise dot track --dry-run ~/.config/example`. Exclude credentials, caches, databases, and machine-specific state before tracking.
+- Inspect earlier shared checkpoints, including removed paths and intermediate versions, using `mise dot history show` and `mise dot history diff`. Keep sensitive contents out of chat.
+- Connecting an origin can push **the entire shared history immediately**, even in manual mode. Confirm the destination is the intended private history repository and that publishing the existing history is authorized. If you cannot establish that, stop before connecting. Deleting or untracking a file does not remove earlier versions.
+
 ## First machine
 
-1. Review the selected paths and any symlink targets to share. Exclude credentials, caches, databases, and machine-specific state **before tracking**. Tracking immediately saves history.
-2. Enroll the selected paths:
+1. Enroll the approved paths:
    ```sh
-   mise bootstrap dotfiles track ~/.config/example
+   mise dot track ~/.config/example
    ```
-3. Add to the global mise configuration:
+2. Merge the watcher into the global mise configuration:
    ```toml
    [bootstrap.services.mise-history]
    builtin = "history-watch"
    ```
-4. Connect the repository and start the watcher:
+3. Review the connection preview before confirming. Replace `PRIVATE_GIT_URL` with the actual URL.
    ```sh
-   mise bootstrap dotfiles origin set <PRIVATE_GIT_URL> --sync sync --yes
+   mise dot origin set PRIVATE_GIT_URL --sync sync
    mise bootstrap services apply
-   mise bootstrap dotfiles status
+   mise dot status
    ```
 
 ## Each additional machine
 
 1. Inspect and back up existing destination files.
-2. Preview, then import:
-   ```sh
-   mise bootstrap --adopt <PRIVATE_GIT_URL> --dry-run
-   mise bootstrap --adopt <PRIVATE_GIT_URL> --yes
-   ```
-3. If existing files conflict, deliberately select the desired version:
-   ```sh
-   mise bootstrap dotfiles pull --take-remote <PATH> --yes
-   # Or preserve this machine’s version:
-   mise bootstrap dotfiles pull --keep-local <PATH> --yes
-   ```
-4. Ensure its global mise configuration declares the **same tracked paths** and watcher. Merge into existing configuration rather than replacing it:
+2. Preview with `mise bootstrap --adopt PRIVATE_GIT_URL --dry-run`. Confirm that mise recognizes shared dotfile history and that the proposed writes match the authorized scope. Then run `mise bootstrap --adopt PRIVATE_GIT_URL`.
+3. For conflicts, inspect `mise dot conflicts PATH`. Decide which version to preserve before running `mise dot pull --take-remote PATH` or `mise dot pull --keep-local PATH`. Keeping local can publish that version to other machines.
+4. Check the adopted paths and watcher. Do not assume the global mise configuration was shared. Merge missing declarations rather than replacing existing configuration:
    ```toml
    [dotfiles]
    "~/.config/example" = { mode = "track" }
@@ -73,36 +71,25 @@ For example, `~/.agents/skills/example` can point to `~/dev/skills/skills/exampl
 5. Start and check the service:
    ```sh
    mise bootstrap services apply
-   mise bootstrap dotfiles status
+   mise dot status
    ```
 
 ## Verify
 
-Check watcher and synchronization health without modifying tracked files:
-```sh
-mise bootstrap dotfiles status
-```
+Check `mise dot status` on each machine for watcher health, sync mode, pending changes, and errors. Status alone does not demonstrate automatic propagation.
 
 On the destination machine, check that each shared symlink resolves and that the intended application can read the target content. For a skill, check access to `SKILL.md` and its supporting files. Healthy synchronization status alone does not establish that linked content arrived.
 
 **Ask the user before performing a write-based test.** Temporary probe creation, edits, and deletion become permanent Git history, which may be unwanted.
 
-If approved:
-- Create a harmless temporary file inside a tracked directory. For linked content managed by mise, use the explicitly tracked source directory.
-- Confirm automatic capture and propagation in both directions.
-- Remove the probe and confirm its deletion propagates. Its history remains.
-- To expedite verification rather than wait for background intervals:
-  ```sh
-  mise bootstrap dotfiles sync
-  mise bootstrap dotfiles pull --yes
-  ```
+If approved, test with the watchers alone:
 
-Defaults: capture after roughly **2 seconds of quiet**, publish within **5 minutes**, fetch/apply every **15 minutes**. Conflicts pause sharing for the entire setup until resolved; local capture continues. File synchronization does not guarantee application reload.
+1. Create a harmless probe inside a tracked directory on A. For linked content, use the tracked source directory. Confirm an automatic checkpoint appears on A and the exact contents arrive on B.
+2. Change the probe on B. Confirm the new contents arrive on A. Delete the probe on A and confirm deletion reaches B.
+3. Allow for the configured save, push, and fetch intervals. If you cannot observe a step, report which direction and stage remain unverified.
 
-## Notes
+For diagnosis, `mise dot sync` exchanges saved commits and `mise dot pull` applies incoming changes. Neither proves that the watcher performed the corresponding step. If you intervene manually, use a fresh approved change to test automatic propagation.
 
-- Only explicitly tracked paths are shared. Mise’s own configuration is **not automatically included**. Configure it on each machine or explicitly enroll it.
-- Private repositories still retain historical secrets. Untracking does not erase prior commits.
-- Background service: LaunchAgent on macOS, systemd user service on Linux, Scheduled Task on Windows. Linux user services need lingering enabled if they must run while logged out.
+Conflicts pause automatic publication and application while local capture continues. File synchronization does not guarantee application reload. Check the user service (macOS LaunchAgent, Linux systemd user unit, Windows Scheduled Task). On Linux, enable lingering if it must run while logged out.
 
-Reference: [mise dotfiles history](https://mise.jdx.dev/history.html)
+References: [history](https://mise.jdx.dev/dotfiles/history.html) and [synchronization](https://mise.jdx.dev/dotfiles/sync.html).

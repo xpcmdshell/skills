@@ -37,6 +37,11 @@ Use the project name and a direct sentence describing what it does. Add the dist
 
 Position the project accurately. Choose language that gives the intended reader the right mental model, rather than a catchy description that implies a different product.
 
+Suppose a tool lets a colleague open a local development server from another machine:
+
+- Weak: “A modular framework for distributed application connectivity.” A reader still has to guess what they can do with it.
+- Better: “Share a locally running web app with a colleague without deploying it.” If both people need the CLI, say so before the example. Otherwise the reader may expect a public browser link.
+
 Prefer concrete subjects and verbs over claims such as “powerful,” “seamless,” “revolutionary,” or “production-ready.” Technical terms are welcome when they communicate something specific; unexplained project-specific terminology is not.
 
 ### Proof before inventory
@@ -100,17 +105,16 @@ A hero image should earn its space. Prefer a legible product screenshot, termina
 
 Review the rendered README, not just its Markdown. Check the actual GitHub presentation when available, or state the limitations of the preview. Inspect a narrow viewport and both themes when assets or layout make those relevant. Check heading hierarchy, broken images, alt text, badge wrapping, code overflow, table width, and the distance between the explanation and first useful action.
 
-For a new or changed runnable quickstart, exercise that path in an isolated environment when safe and authorized. Record the actual result. Never invent successful output. For prose-only changes, review text and links without running unrelated behavioral tests or builds.
+For a new or changed runnable quickstart, start from the stated prerequisites in an isolated environment when safe and authorized. Follow only the published steps. If you need an undeclared dependency, local configuration, or fixture from your checkout, fix the instructions and retry from a clean start. Compare the observed result with the promised one. Never invent successful output. For prose-only changes, review text and links without running unrelated behavioral tests or builds.
 
 Use this final checklist:
 
-- Can a newcomer explain what the project does and why they might want it?
-- Does the first proof demonstrate the stated benefit?
+- From the opening and first demonstration alone, identify the intended user, what they can accomplish, and what shows the benefit. Supply anything you had to infer from prior knowledge.
 - Is there one obvious way to try it, with a recognizable success result?
 - Are prerequisites and material risks visible at the right point?
 - Does each section address one reader need without abrupt topic changes?
 - Are all badges, images, claims, commands, and links grounded and useful, and are hypothetical examples clearly distinguished from runnable ones?
-- Does the pitch establish an accurate mental model, and do the demonstrations make the benefit apparent?
+- What might the opening lead a reader to expect that the project does not provide? Correct that impression where it arises.
 - Is the tone confident and direct, with proportionate risk communication and no remedial explanation of familiar concepts?
 - Does the page remain readable without images and on a narrow display?
 - Can interested readers find deeper guidance without the landing page becoming that guidance?

@@ -11,10 +11,10 @@ Apply this catalog when creating, modifying, redesigning, or explicitly critiqui
 
 ## Precedence and Judgment
 
-- **Apply the motivated move test.** Every visual flourish, border, badge, gradient, or animation must orient the user, communicate state, or guide attention to a priority action. If an element exists only because the screen felt plain or to announce technical polish, delete it.
-- **Treat every pattern below as banned by default.** Do not reach for these habits when the design axis is open.
-- **Honor explicit product or brand requirements.** If the user explicitly requests a specific font, surface color, or pattern, or an existing design system mandates it, follow the user's brief. Do not override a deliberate requirement, and do not invent one to excuse a habit.
-- **Separate decoration from function.** Some patterns are always wrong (made-up stats, sparkle icons, pulsing marketing dots, one italic word in a headline). Others have narrow functional uses (monospace for actual code, borders for interactive inputs, status badges for exceptional or in-flight states). Use them only when the stated functional condition holds.
+- **Keep claims and affordances honest.** Never invent usage figures, endorsements, or product behavior. Label illustrative data as such. Preserve accessibility and working controls.
+- **Honor the brief and established design system.** Apply this catalog where the design choice is open. A required brand treatment takes precedence over a stylistic default, not over truthful claims or accessibility.
+- **Avoid the listed defaults.** Do not invent exceptions to justify a habit. For functional exceptions, name the job the treatment does. A pending badge distinguishes unresolved work. A permanent “ACTIVE” badge on every row distinguishes nothing.
+- **Apply the motivated move test.** What does a visual flourish, border, badge, gradient, or animation help someone notice, understand, or do? If removing it loses nothing except a signal of technical polish, remove it.
 - **Do not trade one cliché for another.** Banning one default often triggers a documented cascade fallback:
   - Banning purple/indigo -> emerald green (`emerald-500`) or near-black + acid lime/vermilion.
   - Rejecting purple SaaS -> warm oatmeal/cream + editorial serif (`Instrument Serif`, `Fraunces`, `Playfair`, `Cormorant`) + `JetBrains Mono` + terracotta/sage + `//` heading slashes.
@@ -140,7 +140,9 @@ When authoring or critiquing motion graphics, programmatic video (Remotion, HTML
 
 ## Pre-Ship Antislop Audit
 
-Before finishing any visual build, redesign, or critique, run this check across both the source code (HTML/JSX, CSS/Tailwind, SVG, animation code, copy) and the rendered view (and run the specialist audit in any loaded reference):
+For a **critique**, identify the element, its effect on the viewer or task, and a concrete alternative. Do not edit unless asked. With only a screenshot, assess visible content and layout. Do not infer source tokens, responsiveness, or interaction behavior.
+
+For **implementation**, correct issues within the requested scope. Check the rendered artifact in its intended medium. Apply the graphics or motion audit when that reference matches. Use the following web checks only for interfaces, and only where the source or running UI is available. State which checks were blocked.
 
 1. **Source scan for banned tokens and markup:**
    - Search fonts and styles for untouched starter stacks (`Inter`/`Geist`/`Space Grotesk`), `Instrument Serif` (or unrequested `Fraunces`/`Playfair`/`Cormorant` + `JetBrains Mono`), Tailwind indigo/violet or fallback emerald/acid-lime accents, warm oatmeal/cream + terracotta defaults, uniform `rounded-xl`/`rounded-2xl` across all controls, ghost cards (`border` + `shadow-lg`), `backdrop-blur` glassmorphism, CSS graph-paper grids, `bg-clip-text` gradient text, aggressive negative `letter-spacing` (`-0.04em` or tighter), `uppercase` on subtitles, `border-left` accent stripes, mesh/radial hero gradients, dither filters/shaders, `h-screen`/`100vh` forced hero wrappers, `transition-all`, missing `prefers-reduced-motion`, `animate-ping` / pulsing keyframes, and hover lifts (`hover:-translate-y`, `hover:shadow`) on non-interactive containers.
@@ -150,6 +152,6 @@ Before finishing any visual build, redesign, or critique, run this check across 
    - Inspect the live rendered output (desktop and mobile). Apply the motivated move test to every border, badge, gradient, and animation, and check whether cards, nested containers, dividers, tags/pills, monospace labels, same-register pastel soup, dual-purpose accents, competing primary CTAs, crowded nav bars, kitchen-sink toolbars, or busy diagrams crept in visually even when class names looked innocent.
    - Verify heading and group spacing (tighter inside groups than between them, more space above headings than below), verify `:hover`/`:active`/`:focus-visible` states on every real control, and test completion, empty, loading, and error states alongside the default view.
    - Confirm that removing a banned pattern left strong visual hierarchy rather than an empty void or a cascade fallback cliché.
-3. **Fix before reporting done:**
-   - Replace every unjustified hit with its structural alternative from the catalog above.
+3. **Resolve findings within scope:**
+   - For a critique, recommend the structural alternative. For an authorized change, apply it and recheck the affected view.
    - If an apparent hit is kept under a narrow exception or an explicit user brief, ensure the reason is genuine rather than convenience.

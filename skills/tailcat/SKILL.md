@@ -5,7 +5,9 @@ description: "Explains Tailcat CLI usage: share an app or port, open forwarded a
 
 # Tailcat CLI usage
 
-Choose the simplest recipe for the user's goal.
+Choose the narrowest access that meets the request. Forward a single app rather than exposing a network. Use a drop box for uploads rather than granting read/write access.
+
+For a one-off share, use `--key=new`. Omitting it can reuse a saved server identity, so previous token holders may regain access to a different service. For recurring access, choose the saved identity and [restrict who can connect](#repeat-access-with-saved-identities).
 
 - **Server:** prints a `tc...` address (`TOKEN`).
 - **Client:** connects using that token.
@@ -40,7 +42,7 @@ Port choices:
 | `tailcat forward TOKEN 8080:3000` | `localhost:8080` | Port 3000 |
 
 - **Remote port:** required; `forward TOKEN` alone isn't enough.
-- **Multiple services:** server `tailcat serve 8080,3306`; client `tailcat forward TOKEN 18080:8080 3306`.
+- **Multiple services:** server `tailcat serve --key=new 8080,3306`; client `tailcat forward TOKEN 18080:8080 3306`.
 - **Port ranges:** serving accepts `8000-8999` or `all`; prefer only the ports needed.
 - **Listener interface:** defaults to `127.0.0.1`. Use `tailcat forward --bind=0.0.0.0 TOKEN 8080:3000` only to let other machines access the client's listener.
 - **Diagnostics:** `tailcat --verbose forward TOKEN 0:3000`.
@@ -48,14 +50,14 @@ Port choices:
 ## Send bytes or files
 | Goal | Server command | Client command |
 |---|---|---|
-| Send text or a byte stream | `tailcat` | `printf 'hello\n' \| tailcat TOKEN` |
-| Receive files into a drop box | `tailcat recv ~/inbox` | `tailcat cp report.pdf TOKEN:` |
-| Offer current directory read-only | `tailcat serve files` | `tailcat ls -l TOKEN`, then `tailcat cp TOKEN:report.pdf .` |
-| Allow uploads and downloads | `tailcat serve --files=/srv/share:rw files` | `tailcat cp -r photos TOKEN:photos` |
+| Send text or a byte stream | `tailcat --key=new` | `printf 'hello\n' \| tailcat TOKEN` |
+| Receive files into a drop box | `tailcat recv --key=new ~/inbox` | `tailcat cp report.pdf TOKEN:` |
+| Offer current directory read-only | `tailcat serve --key=new files` | `tailcat ls -l TOKEN`, then `tailcat cp TOKEN:report.pdf .` |
+| Allow uploads and downloads | `tailcat serve --key=new --files=/srv/share:rw files` | `tailcat cp -r photos TOKEN:photos` |
 
 - **Lifetime:** plain `tailcat` accepts one connection and exits; `recv` stays available.
 - **Drop box:** clients cannot list, download, or overwrite existing files.
-- **Directories:** use `cp -r`. A receiving drop box needs `tailcat recv --accept-dirs ~/inbox` to accept directory trees. This permits directory creation and stat operations, revealing whether some names exist. Transfers aren't compressed.
+- **Directories:** use `cp -r`. A receiving drop box needs `tailcat recv --key=new --accept-dirs ~/inbox` to accept directory trees. This permits directory creation and stat operations, revealing whether some names exist. Transfers aren't compressed.
 - **File modes:** `:ro` (default), `:rw`, `:wo` (flat write-only), `:wo+` (recursive write-only).
 - **Client dependency:** `cp` uses the system `scp`. Tailcat selects SFTP automatically with OpenSSH 8.7–8.9, which otherwise default to legacy SCP.
 - **Raw TCP:** `tailcat TOKEN 8080` pipes stdin/stdout rather than creating a local listener.
@@ -64,7 +66,7 @@ Port choices:
 ## Get a shell or run a remote command
 ```sh
 # Server: expose an existing SSH daemon, retaining its authentication.
-tailcat serve 22
+tailcat serve --key=new 22
 # Client:
 tailcat ssh TOKEN
 tailcat ssh TOKEN uname -a
@@ -76,9 +78,9 @@ tailcat ssh TOKEN uname -a
 
 Without an existing daemon, run built-in SSH on the server with authorized keys:
 ```sh
-tailcat serve --ssh-authorized-keys=~/.ssh/authorized_keys ssh
+tailcat serve --key=new --ssh-authorized-keys="$HOME/.ssh/authorized_keys" ssh
 # Or authorize a GitHub account and a local public-key file:
-tailcat serve --ssh-authorized-keys=bradfitz@github,./contractor.pub ssh
+tailcat serve --key=new --ssh-authorized-keys=bradfitz@github,./contractor.pub ssh
 ```
 - GitHub keys are fetched at startup.
 - Built-in authenticated SSH requires authorized keys; it does not support restrictions such as `command=` or `from=`.
@@ -88,7 +90,7 @@ tailcat serve --ssh-authorized-keys=bradfitz@github,./contractor.pub ssh
 To offer one operation instead of a shell, set a server-side forced command:
 ```sh
 # Server: every authenticated SSH session runs this command.
-tailcat serve --ssh-authorized-keys=alice@github ssh -- ./deploy.sh
+tailcat serve --key=new --ssh-authorized-keys=alice@github ssh -- ./deploy.sh
 # Client:
 tailcat ssh TOKEN
 ```
@@ -120,7 +122,7 @@ Token hostnames are unsuitable for browsers because browsers lowercase them.
 To reach other hosts accessible from the server:
 ```sh
 # Server:
-tailcat serve exit-node
+tailcat serve --key=new exit-node
 # Client: choose the access method needed.
 tailcat socks TOKEN curl https://internal.example/
 tailcat forward TOKEN 0:192.168.1.10:3000
