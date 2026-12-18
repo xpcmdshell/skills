@@ -10,6 +10,18 @@ Resources for connecting real models and using existing agent SDKs, harnesses, a
 - Establish the user's model access and credential setup; do not silently replace missing access with canned responses or simulated tools.
 - A provider SDK connects to inference. An agent harness supplies the loop and surrounding capabilities. They are different parts of the stack.
 
+## Choose what the application needs to control
+
+If the user has chosen a stack, check the required integration points there first. Reopen the choice only when a requirement conflicts with that stack or the user requests alternatives.
+
+| Requirement | Where to start | What to verify |
+| --- | --- | --- |
+| Run an existing coding agent on demand | An embeddable agent runtime | Can the caller set the workspace, restrict tools, supply the assignment, and collect the resulting artifacts? |
+| Give a bounded investigator custom domain tools | An agent SDK with a managed tool loop | Can the application supply context, inspect tool outcomes, and resume after validation feedback? |
+| Dispatch a known set of jobs and account for each result | Application code around agent calls, or a workflow runtime when recovery is required | Can the caller associate outputs with inputs, distinguish missing work, and resume interrupted operations safely? |
+
+These approaches compose. A workflow can invoke an embedded coding agent. Compare candidates using the same representative task, including the failure or wait that makes the integration choice consequential.
+
 ## Framework shortlist
 
 | Framework | SDK languages |
@@ -54,9 +66,8 @@ Resources for connecting real models and using existing agent SDKs, harnesses, a
 ## Model choice
 
 - Model choice is up to the user.
-- Simple tasks can sometimes use Flash-tier models. More complex tasks may need a higher-capability model.
-- Some models perform unusually well for their price in particular domains; a general tier ranking does not capture this.
-- [GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) and [MiMo-V2.6-Flash](https://mimo.mi.com/models/en-US/mimo-v2.6-flash) are examples to consider for code-security review, including vulnerability discovery.
+- If asked to recommend a model, compare accessible candidates on representative assignments using the intended tools and provider. Include cases that require recovery or judgment, not just a successful first call.
+- Compare task outcomes, elapsed time, and whole-run cost including retries. Model tier names and token prices alone do not establish cost per successful task. Distinguish documented support from measured behavior.
 
 ## Inference providers and gateways
 

@@ -88,7 +88,8 @@ For complex work, organize the process around questions to answer, decisions to 
 - **Clarity:** make complete and incomplete distinguishable through observable results or evidence.
 - **Coverage:** require enough work to support the intended outcome, not merely production of an artifact.
 - Define the relevant scope. Exhaustiveness means covering that scope, not exploring without a stopping condition.
-- Apply these standards to reference-led work as well as ordered procedures.
+- Try to satisfy the literal instructions with an incomplete result. If “verify persistence” permits reading from the same in-memory cache, require reopening the store and comparing saved values with the input. Use the task's actual failure modes to choose the check.
+- When judgment cannot be reduced to an exact check, contrast a defensible conclusion with a plausible mistake and explain which evidence distinguishes them.
 
 Suppose the assignment is to explain why a report is slow.
 

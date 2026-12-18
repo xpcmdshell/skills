@@ -91,16 +91,12 @@ Design both what the result communicates and how much enters the agent's context
 
 ### Bound the preview, preserve the response
 
-- When output exceeds the inline budget, save the complete response to an agent-accessible file and return a bounded preview.
-- Limit what enters context, not what the tool may legitimately produce. Preserve the full response before truncating its inline representation.
-- Select a useful preview: the beginning of a document, the end of command output, or relevant excerpts.
-- Clearly label partial output and indicate its coverage where practical, such as displayed lines and total size.
-- Include the full-output path and explain how to inspect the rest with available file-reading, search, or processing tools.
-- Ensure the file is readable from the agent's execution environment and remains available for follow-up inspection.
-- Bound subsequent reads too. Provide range selection or another practical way to inspect the file without loading it all into context.
-- Account for huge single-line responses; a line-count limit alone does not bound output size.
-- Reuse the harness's output-budget and file-preservation facilities where available rather than inventing unrelated limits for each tool.
-- Surface failures to preserve the output. Do not claim the complete response is available when saving it failed.
+- Preserve the complete authorized result before shortening what enters context. Use an existing immutable source when it supports reliable follow-up. Otherwise spill oversized output to an accessible file or managed artifact.
+- Pagination can divide a collection, but a page, record, or single line can still exceed the inline budget. Preserve that output too. A cursor for the next page cannot recover the omitted part of this one.
+- Return a useful preview, label its coverage, and give the exact path, handle, or continuation operation needed to inspect the rest. A query against changing data may not reproduce the original result.
+- Provide bounded follow-up access, such as search, field selection, or byte ranges. A scoped artifact reader can serve this purpose without granting general filesystem access.
+- Reuse the harness's output budget and artifact facilities. Verify the agent can retrieve the evidence with its own permissions for the promised lifetime.
+- Surface preservation failures separately from the operation's outcome. Never claim omitted evidence is accessible when saving it failed.
 
 ### Example: a large test run
 
@@ -124,7 +120,26 @@ Suppose a test tool finishes successfully, but one test fails and the run produc
 - The agent can investigate immediately without loading every diagnostic into context.
 - The tool saves the full output before returning its path. The agent's file tools can access that path.
 
-Dumping the megabyte into context and returning only “three tests failed” are both poor results. The first overwhelms context; the second loses evidence. The useful contract is bounded inline output, complete retained output, and an explicit way to inspect the rest.
+Dumping the megabyte into context and returning only “one test failed” are both poor results. The first overwhelms context; the second loses evidence. The useful contract is bounded inline output, complete retained output, and an explicit way to inspect the rest.
+
+## Make external effects observable
+
+Design the result around what the agent can decide or do. Suppose an expense agent has only report tools. After submission it sees “connection lost.” The transport diagnostic neither establishes whether the report was submitted nor gives this agent a way to find out.
+
+| What the tool establishes | Useful behavior |
+| --- | --- |
+| Rejected before submission | Identify the missing receipt and say that no report was submitted. |
+| Accepted for processing | Return the report reference and how to check its status. |
+| Submission confirmed | Return the receipt identifying the accepted report. |
+| Response lost after sending | Reconcile against the service when possible. Otherwise report the outcome as unknown and provide an available recovery path. |
+
+If the tool can resolve the uncertainty mechanically, do that inside the tool. When the service supports idempotent retries, reuse the identity of the same logical submission. A fresh model call ID need not identify the same operation.
+
+If the agent must check status after a lost response, can it identify the submission without that response? A lookup requiring a receipt ID returned only on success is unusable here. Use a report ID known before submission if the service can look up that submission by report ID. Otherwise use a service-supported client reference recorded before sending.
+
+If neither lookup nor safe retry is available, tell the agent not to resubmit. Return the report identity, submission time, and any request reference the operator can use to investigate. Keep transport diagnostics available to the operator.
+
+Test with a lost response after acceptance. Check the external service for duplicate submissions, not just the returned message. Cancellation or worker loss can leave the same uncertainty. See [durable execution](durable-execution.md) for replay across restarts.
 
 ## Make recoverable failures actionable
 

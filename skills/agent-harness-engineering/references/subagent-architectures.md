@@ -1,6 +1,6 @@
 # Subagent architectures
 
-Build subagent capability into the target system by connecting three parts:
+When choosing how to distribute and collect work, start with [orchestration patterns](orchestration-patterns.md). When the parent agent itself manages children, connect three parts:
 
 | Part | What the engineer supplies |
 | --- | --- |
@@ -70,10 +70,11 @@ Use the stop operation to cancel obsolete work.
 
 Continue independent work after spawning. Completion and messages notify you;
 do not repeatedly poll for them. Use the result operation to retrieve outputs.
-Inspect supporting evidence before accepting the work.
-
-You own integration and the final answer. A child's completion claim does not
-establish that the overall task is complete.
+For each requirement that spans assignments, trace how the parts connect.
+Exercise the combined behavior through the caller's entry point and compare
+the result with that requirement. Separate passing component checks do not
+show that the caller uses either component. Report any checks you could not
+perform and what remains unconfirmed.
 ```
 
 The capability description and profile catalog belong in the parent's accessible context. Their existence in configuration files alone does not teach the parent to use them.
@@ -100,7 +101,7 @@ different files. Check the combined behavior when integrating their work.
 
 Suppose the target parent delegates a contact-import feature to an importer child and a storage child. The project already has a CSV parser and a SQLite `Database` type in `src/database.ts`.
 
-The task requires replacing contacts with matching IDs and leaving storage unchanged if any input row is invalid.
+The task requires id and displayName columns with nonempty values. Duplicate IDs within the CSV are invalid. Replace existing contacts with matching IDs, but leave storage unchanged if any input row is invalid.
 
 The following briefs show the difference between naming responsibilities and communicating the shared behavior required by the task.
 
@@ -181,7 +182,7 @@ Choose private helpers freely. Send shared-contract issues to the parent
 through the agents tool's message operation before changing the contract.
 ```
 
-- In the better output, the parent owns `contract.ts` and wires the importer to storage for final integration.
+- The parent owns `contract.ts` and connects the importer to storage. Import a batch that inserts one contact and replaces another through the application's import entry point. Reopen the database and compare both records with the CSV. Then import a batch with a valid update followed by an invalid row. Confirm rejection and unchanged stored records.
 - The contract settles shared decisions so each child can implement without repeatedly waiting for decisions from the other.
 - Evaluate the target parent's delegation by whether its assignments establish this agreement, not merely whether its briefs name separate files.
 - Teach the parent to keep work together when important decisions still require continual joint adjustment.
@@ -215,9 +216,12 @@ tools:
   - read
 ---
 
-Review the supplied files against the assignment's requirements.
-Cite the relevant file and lines for each finding.
-Use the read tool to inspect the supplied paths and related source files.
+For each requirement, use read to trace the implementation from its
+entry point through the code that determines the result. Look for
+inputs or failure paths that produce a different result than required.
+For each defect, give the trigger, expected and actual behavior, and
+file and line references showing why they differ. Identify requirements
+you cannot assess from source and the missing evidence.
 Use the agents tool's message operation to ask for missing requirements
 or file locations. Set the recipient argument (to) to "parent" and put
 your question in the text argument.
@@ -250,7 +254,7 @@ Teach the parent to select from the profiles exposed by the harness. For the exa
       "name": "review-contact-import",
       "profile": "reviewer",
       "summary": "Review contact import validation and storage behavior",
-      "task": "Review src/contacts/import-csv.ts and src/contacts/sqlite-store.ts against src/contacts/contract.ts. Invalid CSV must leave storage unchanged. Report actionable findings without editing files."
+      "task": "Review src/contacts/import-csv.ts and src/contacts/sqlite-store.ts against src/contacts/contract.ts. Require id and displayName columns with nonempty values. Reject duplicate IDs within the CSV. Invalid input must leave storage unchanged. Valid input must replace matching stored contacts. Report actionable findings without editing files."
     }
   ]
 }

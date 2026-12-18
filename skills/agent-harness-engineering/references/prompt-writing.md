@@ -5,6 +5,24 @@
 
 Write for the agent receiving the prompt, not for yourself. It does not know what is in your head or inherit your conversation with the user. Supply the decisions and task knowledge it needs in the context it actually receives. Keep that reader's task in view throughout. Include material that helps it act or explicitly illustrates an insight it needs. Remove narration and bookkeeping that merely record what the author encountered.
 
+## Test for literal compliance that misses the goal
+
+**Before finalizing a prompt, try to satisfy it with work you would reject.** Words like “review,” “thoroughly,” “relevant,” and “sufficient” can leave the agent free to define its own success. That creates an opportunity for reward hacking: the agent can meet the stated criterion without achieving the user's objective. Adding “carefully” does nothing to narrow the acceptable results.
+
+Suppose a CSV export must include every row matching the active filters, across all pages.
+
+- **“Verify the export works.”** The agent downloads a file and opens it. An export containing only the first page passes.
+- **“Verify the exported row count.”** The agent compares counts. One missing match and one unrelated row cancel out.
+- **“Use a dataset with matches on multiple pages and rows excluded by the filter. Derive the expected IDs from the dataset and filter independently of the exporter. Compare the exported IDs and their occurrence counts with the expected ones. Report missing, unexpected, or duplicated rows.”** Both incorrect exports now fail.
+
+Apply this test to each consequential instruction:
+
+1. Name a plausible wrong result that the wording permits. What would distinguish it from success?
+2. State that distinction in the prompt. Specify the scope, evidence, or acceptance condition that rules out the shortcut. Leave the method open unless the task requires it.
+3. Try the revised wording against both the wrong result and a different valid solution. Don't accidentally require one implementation, a particular answer, or an arbitrary amount of activity.
+
+When judgment is the task, teach the basis for it. For example, a source that mentions a policy does not establish that it applied on the date in question. Require evidence of applicability or an explicit unresolved conclusion. A quota of citations cannot establish that fact.
+
 ## Stay inside the agent's perceptual boundary
 
 Think of prompt authoring like handing a sheet of instructions to a worker who wakes up in a closed room with only that sheet, the files on the desk, and a fixed set of tools, completes the assignment, and disappears. The worker cannot see the building outside, the assembly line feeding the desk, or the scheduler that will collect the output. You can see the whole system; the worker cannot. Speak strictly in terms of what exists inside that room.
@@ -84,7 +102,7 @@ search_file(path, query): find literal text and return matching line numbers.
 
 ### Example: distinguish implementation details from operational context
 
-Suppose a support agent issues approved refunds. The refund tool can return `pending` or `completed`. A status tool checks progress.
+Suppose each approved refund has an ID before submission. Both tools accept that ID. A successful call reports `pending` or `completed`. Either call can fail to return a status.
 
 **Poor prompt excerpt:**
 
@@ -92,7 +110,11 @@ Suppose a support agent issues approved refunds. The refund tool can return `pen
 
 **Better prompt excerpt:**
 
-> Issue approved refunds using `issue_refund`. A `pending` result means the request is accepted, but the refund is not complete. Use `get_refund_status` to check its progress. Tell the customer the refund is complete only when its status is `completed`. Otherwise, explain that it remains pending.
+> Submit the approved refund ID using `issue_refund`. If it returns `pending` or no status, look up that ID with `get_refund_status` instead of submitting again.
+>
+> - Report completion only on `completed`.
+> - If the lookup returns `pending`, tell the customer the request was accepted and is still processing.
+> - If the lookup fails, say you couldn't confirm the current status. If submission returned `pending`, you can still confirm acceptance.
 
 - The storage layout, internal components, and development history do not help the agent issue refunds or use the tools. Remove them.
 - The `pending` status affects what the agent can tell the customer. Explain that acceptance does not establish completion.
@@ -119,7 +141,7 @@ Suppose an agent checks a converted transaction file against its source. The tas
 
 **Better instruction:**
 
-> Convert the supplied transaction file to the requested format. Preserve every transaction ID and amount.
+> The source must contain one transaction per ID. If an ID repeats, report the conflicting rows and stop. Otherwise convert the supplied file to the requested format, preserving each ID and amount.
 >
 > Before submitting the converted file:
 > - Check that every source transaction ID appears exactly once in the output.
@@ -134,9 +156,9 @@ Suppose an agent checks a converted transaction file against its source. The tas
 - The checks distinguish those incorrect conversions from an output that satisfies the task.
 - Derive verification from the promised outcome. A longer checklist is not better unless its checks establish the required properties.
 
-## Make judgment and completion explicit for less-capable models
+## Make judgment and completion explicit
 
-You know what expert work looks like in the domain; the receiving model may not. Smaller, older, or non-specialist models cannot infer an implicit quality bar from adjectives such as "high-value", "meaningful", or "stop when you have enough". Teach the judgment the task requires inside the prompt instead of assuming the model already has your taste.
+“Review every ticket” permits skimming the batch. Even “account for every ticket ID” permits extracting only the first failure in each ticket. Specify what to extract from each input as well as how to establish coverage.
 
 - **Define what makes an output good versus bad**: State the concrete elements a valid item must connect, then show side-by-side examples contrasting strong outputs against plausible weak ones (such as vague summaries, out-of-scope boilerplate, or duplicates).
 - **Define observable stopping conditions ("what done looks like")**: Replace subjective cues ("when you have enough") with concrete completion checks over the agent's inputs and outputs. Explicitly permit returning fewer items, or an empty list, rather than padding with weak filler to hit a maximum count.
@@ -144,7 +166,7 @@ You know what expert work looks like in the domain; the receiving model may not.
 
 ### Example: make judgment and stopping criteria concrete
 
-Suppose an agent triages a batch of customer support tickets to find genuine product defects.
+Suppose a support team wants the 10 most frequent failure patterns reported by users, ranked by distinct ticket count. Each ticket has a unique ID. Break ties by first mention.
 
 **Poor instruction:**
 
@@ -152,20 +174,21 @@ Suppose an agent triages a batch of customer support tickets to find genuine pro
 
 **Better instruction:**
 
-> Review the supplied tickets and return up to 10 concrete product defects.
+> Extract each reported instance of a product behaving differently from what the user attempted. Record the ticket ID, attempted action, observed failure, and any stated trigger or impact. Don’t infer a cause. If no instance describes both an action and a failure, record why the ticket was excluded.
 >
-> A valid defect connects three facts: the affected workflow, the observable failure, and the concrete user symptom.
-> - Good: "Checkout fails with HTTP 500 when a gift card is applied alongside a promo code."
-> - Bad (too vague): "User had a bad checkout experience."
-> - Bad (out of scope): Billing refund requests, feature ideas, or how-to questions.
-> - Bad (duplicate): Multiple tickets reporting the same checkout outage; merge them into one entry.
+> - Include: “When I applied a gift card and a promo code together, checkout returned HTTP 500 and I couldn't place my order.”
+> - Exclude: “Checkout was awful.” It doesn't say what failed. A refund request or feature suggestion alone also doesn't describe a failure.
 >
-> You are done once you have reviewed every ticket in the batch and recorded all distinct defects that meet the criteria above. Return fewer than 10 entries (or an empty list) if fewer genuine defects appear; do not pad the list with feature requests or vague complaints.
+> Group reports by attempted action, trigger, and observed failure, allowing for different wording. Keep an unspecified trigger separate from a known one. An HTTP 500 when combining a gift card and promo code belongs apart from an HTTP 500 when changing the shipping address.
+>
+> Check every ticket against its extracted instances. If it also reports an incorrect gift card balance, include that failure separately. Each instance must belong to a group and each ticket without an instance must have an exclusion reason.
+>
+> Count distinct ticket IDs per group. Sort by descending count, then by first mention in input order, including order within a ticket. Return up to 10 groups in that order with the pattern, count, and supporting IDs. Return an empty list if none qualify.
 
 ## Generalize lessons, not development history
 
 - Write instructions for the intended task class, not a transcript of recent debugging.
-- When correcting a failure, identify the missing instruction or distinction that caused it.
+- Before adding an instruction, [diagnose the decision](agent-execution.md#diagnose-unexpected-behavior-before-changing-instructions). If guidance was missing, teach the distinction that would change the decision.
 - Express that lesson at the scope where it applies.
 - Do not accumulate unrelated caveats after each failure.
 - Remove incidental names, paths, and development history. Preserve concrete details when correctness depends on them.
@@ -182,7 +205,7 @@ Review the assembled prompt, tool descriptions, loaded references, and runtime i
 
 - Can a reader identify the role, assignment, scope, and desired outcome without the development conversation?
 - Does every instruction stay inside the agent's perceptual boundary (no invisible pipeline stages, internal codenames, or loop internals)?
-- Can a less-capable model tell a good output from a weak one, and know exactly when it is done, without guessing?
+- What incomplete result would still satisfy the literal instructions? Which requirement would rule it out?
 - Can the reader find the information needed to perform the task?
 - Are task-specific procedures and success conditions explicit?
 - Does each implementation detail affect a decision or action the agent must take?
