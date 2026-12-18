@@ -22,7 +22,7 @@ Model: inspect reports and identify failures
 ```
 
 - Code mode combines collection and structured result inspection into one invocation.
-- The following bindings are illustrative, not built-in tools.
+- The following bindings are illustrative, not built-in tools. Here the runtime queues report requests and dispatches them within the service's concurrency and rate limits.
 - The listing returns the selected dataset; paginated APIs require completing pagination before claiming full coverage.
 
 ```js
@@ -69,7 +69,7 @@ text({
 - Retrieval failures remain visible; missing reports do not count as passing tests.
 - Structured outputs let scripts inspect results without fragile parsing of human-oriented text.
 - Follow each tool's failure contract; some tools return error fields instead of rejecting calls.
-- Respect service concurrency and rate limits when executing large fan-outs.
+- `runs.map` invokes every binding immediately. `Promise.allSettled` collects outcomes but does not schedule requests. If the runtime doesn't queue calls, use the service's batch operation or schedule calls according to its documented limits.
 - Apply [bounded-result guidance](tool-design.md#return-useful-results-without-flooding-context) when the collected findings themselves become large.
 - Preserve normal permission checks and tracing for calls made through scripts.
 - Define partial-execution behavior; a script failure does not undo earlier external effects.

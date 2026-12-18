@@ -3,7 +3,7 @@
 > **“Show your prompt to a colleague with minimal context on the task and ask them to follow it. If they'd be confused, Claude will be too.”**
 > — [Anthropic: Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)
 
-Write for the agent receiving the prompt, not for yourself. It does not know what is in your head or inherit your conversation with the user. Supply the decisions and task knowledge it needs in the context it actually receives. Keep that reader's task in view throughout. Include material that helps it act or explicitly illustrates an insight it needs. Remove narration and bookkeeping that merely record what the author encountered.
+Write for the receiving agent. Supply the decisions and task knowledge it needs without assuming it inherits your conversation with the user. Keep examples that teach a distinction the agent needs. Remove narration about how you arrived at it.
 
 ## Test for literal compliance that misses the goal
 
@@ -25,10 +25,10 @@ When judgment is the task, teach the basis for it. For example, a source that me
 
 ## Stay inside the agent's perceptual boundary
 
-Think of prompt authoring like handing a sheet of instructions to a worker who wakes up in a closed room with only that sheet, the files on the desk, and a fixed set of tools, completes the assignment, and disappears. The worker cannot see the building outside, the assembly line feeding the desk, or the scheduler that will collect the output. You can see the whole system; the worker cannot. Speak strictly in terms of what exists inside that room.
+Think of prompt authoring like handing a sheet of instructions to a worker who wakes up in a closed room with only that sheet, the files on the desk, and a fixed set of tools, completes the assignment, and disappears. The worker cannot see who prepared the inputs or what happens to the output. If either changes how to do the job, put that information on the sheet.
 
 - Refer only to inputs, fields, files, and tools present in the agent's own context.
-- Strip orchestrator concepts the agent cannot perceive: internal system names, architectural codenames, pipeline stages, upstream or downstream worker roles, and invisible loop mechanics (such as turn counters or scheduling barriers).
+- Omit orchestration details that change no decision. Explain another participant's responsibilities or the consumer's requirements when they affect the work. “Your output replaces the selected paragraph verbatim. Return only the replacement text” tells the agent something “You are stage four” does not.
 - When a runtime constraint affects how the agent should work (for example, batching lookups or keeping reads brief), state it as an observable action rather than referencing hidden harness machinery.
 
 ### Example: write for the room, not the assembly line
@@ -48,14 +48,9 @@ Suppose an agent extracts renewal clauses from a contract document supplied in i
 
 ## Supply the task context
 
-- State the agent's role and the domain in which it works.
-- Describe its assignment, the inputs it receives, and the scope of its responsibility.
-- Explain the desired outcome, not just the technique or next action.
-- Identify the expected deliverable and what makes it successful.
-- Supply the task knowledge needed to act correctly.
-- Do not assume the receiving agent inherits the coding agent's conversation, design discussions, or knowledge of the codebase.
-- Review the prompt with the tools, references, and runtime context the receiving agent actually receives.
-- Put necessary information in that accessible context. Do not mentally fill gaps from the development conversation.
+- State the role, domain, assignment, inputs, and boundaries of responsibility.
+- Describe the intended outcome, deliverable, and criteria for success. Specifying the next action alone leaves the goal implicit.
+- Walk through the assignment using only the assembled prompt, references, tools, and runtime inputs. Supply any missing facts you had to recall from the development conversation.
 
 ### Example: assemble the context the agent receives
 
@@ -93,12 +88,9 @@ search_file(path, query): find literal text and return matching line numbers.
 
 ## Include details that affect the work
 
-- Include facts that affect the agent's decisions, actions, or interpretation of results.
-- Omit implementation trivia and qualifications unrelated to the task.
-- Explain system behavior when the agent needs that knowledge to act correctly.
-- Do not describe internal implementation merely because you encountered it while building the system.
+- Explain system behavior when the agent needs that knowledge to act correctly. For each possible result, ask what it establishes and what the agent should do next.
+- Omit implementation details that change no decision. Keep qualifications that change when an instruction applies or how to interpret a result.
 - State requirements directly. Pair necessary prohibitions with what the agent should do instead.
-- Include a qualification when it changes the agent's action, interpretation of a result, or applicability of the instruction.
 
 ### Example: distinguish implementation details from operational context
 
@@ -160,9 +152,9 @@ Suppose an agent checks a converted transaction file against its source. The tas
 
 “Review every ticket” permits skimming the batch. Even “account for every ticket ID” permits extracting only the first failure in each ticket. Specify what to extract from each input as well as how to establish coverage.
 
-- **Define what makes an output good versus bad**: State the concrete elements a valid item must connect, then show side-by-side examples contrasting strong outputs against plausible weak ones (such as vague summaries, out-of-scope boilerplate, or duplicates).
-- **Define observable stopping conditions ("what done looks like")**: Replace subjective cues ("when you have enough") with concrete completion checks over the agent's inputs and outputs. Explicitly permit returning fewer items, or an empty list, rather than padding with weak filler to hit a maximum count.
-- **Modularize domain guidance by input type**: When one agent role operates on materially different input types where good judgment changes by domain (such as reviewing clinical records versus financial statements, or database migrations versus UI components), compose a shared core prompt with conditional domain modules instead of biasing one monolithic prompt toward a single category or piling unrelated rules together.
+- **Teach judgment.** Name the facts a valid result must connect. Contrast a strong example with a plausible mistake and explain why the latter falls short.
+- **Define when to stop.** Replace “when you have enough” with checks over the inputs and results. Distinguish a ceiling from a required quantity. Specify how to rank candidates and when to return fewer or none rather than pad the result.
+- **Separate domain criteria.** Keep shared instructions in the core prompt. Load migration checks for database changes and interaction checks for UI changes so neither set becomes the default for unrelated work.
 
 ### Example: make judgment and stopping criteria concrete
 
@@ -181,9 +173,9 @@ Suppose a support team wants the 10 most frequent failure patterns reported by u
 >
 > Group reports by attempted action, trigger, and observed failure, allowing for different wording. Keep an unspecified trigger separate from a known one. An HTTP 500 when combining a gift card and promo code belongs apart from an HTTP 500 when changing the shipping address.
 >
-> Check every ticket against its extracted instances. If it also reports an incorrect gift card balance, include that failure separately. Each instance must belong to a group and each ticket without an instance must have an exclusion reason.
+> Compare each ticket with its extracted failures. Check for omitted second or unrelated failures. Every extracted failure needs a group and every excluded ticket a reason.
 >
-> Count distinct ticket IDs per group. Sort by descending count, then by first mention in input order, including order within a ticket. Return up to 10 groups in that order with the pattern, count, and supporting IDs. Return an empty list if none qualify.
+> Rank groups by distinct ticket count, highest first. Break ties by first mention, including within a ticket. Return the first 10 or all if fewer qualify, with patterns, counts, and supporting IDs. Return an empty list if none qualify.
 
 ## Generalize lessons, not development history
 
@@ -204,7 +196,7 @@ Suppose a support team wants the 10 most frequent failure patterns reported by u
 Review the assembled prompt, tool descriptions, loaded references, and runtime inputs together.
 
 - Can a reader identify the role, assignment, scope, and desired outcome without the development conversation?
-- Does every instruction stay inside the agent's perceptual boundary (no invisible pipeline stages, internal codenames, or loop internals)?
+- Does the agent receive every fact about other participants or runtime behavior that changes what it should do?
 - What incomplete result would still satisfy the literal instructions? Which requirement would rule it out?
 - Can the reader find the information needed to perform the task?
 - Are task-specific procedures and success conditions explicit?

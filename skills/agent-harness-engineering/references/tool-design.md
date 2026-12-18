@@ -51,7 +51,7 @@ Suppose `record_assessment` records whether evidence supports an investigated cl
 }
 ```
 
-The backend accepts only `supported`, `unsupported`, or `inconclusive`, but this schema also advertises `confirmed` as valid input.
+The backend accepts only `supported`, `contradicted`, or `inconclusive`, but this schema also advertises `confirmed` as valid input.
 
 **Corrected agent-visible schema:**
 
@@ -61,12 +61,13 @@ The backend accepts only `supported`, `unsupported`, or `inconclusive`, but this
   "properties": {
     "outcome": {
       "type": "string",
-      "enum": ["supported", "unsupported", "inconclusive"],
-      "description": "Whether the evidence supports the claim. Use inconclusive when the evidence cannot settle it."
+      "enum": ["supported", "contradicted", "inconclusive"],
+      "description": "Choose supported if the evidence establishes the claim, contradicted if it establishes the claim is false, and inconclusive if it establishes neither. Missing support alone is not a contradiction."
     },
     "reason": {
       "type": "string",
-      "description": "Explain how the evidence supports the chosen outcome, with references to the relevant sources."
+      "pattern": "\\S",
+      "description": "Cite the evidence that establishes or contradicts the claim. If inconclusive, identify what is missing or unresolved."
     }
   },
   "required": ["outcome", "reason"],
@@ -74,7 +75,7 @@ The backend accepts only `supported`, `unsupported`, or `inconclusive`, but this
 }
 ```
 
-- The enum communicates valid choices before execution. The description explains how to choose among them.
+- An enum restricts vocabulary, not interpretation. “Unsupported” could mean contrary evidence or simply no evidence. Name the distinct outcomes and explain how to distinguish them.
 - Backend validation still enforces the contract. It no longer contains a secret part of that contract.
 - The reason remains freeform because the agent must explain its evidence, not select from a fixed vocabulary.
 
@@ -116,11 +117,7 @@ Suppose a test tool finishes successfully, but one test fails and the run produc
 }
 ```
 
-- The tool executed, the tests failed, and the preview is partial. These are three separate facts in the response.
-- The agent can investigate immediately without loading every diagnostic into context.
-- The tool saves the full output before returning its path. The agent's file tools can access that path.
-
-Dumping the megabyte into context and returning only “one test failed” are both poor results. The first overwhelms context; the second loses evidence. The useful contract is bounded inline output, complete retained output, and an explicit way to inspect the rest.
+The tool executed, the tests failed, and the preview is partial. These are three separate facts. The agent can investigate the failure without loading a megabyte of diagnostics.
 
 ## Make external effects observable
 
@@ -137,21 +134,15 @@ If the tool can resolve the uncertainty mechanically, do that inside the tool. W
 
 If the agent must check status after a lost response, can it identify the submission without that response? A lookup requiring a receipt ID returned only on success is unusable here. Use a report ID known before submission if the service can look up that submission by report ID. Otherwise use a service-supported client reference recorded before sending.
 
-If neither lookup nor safe retry is available, tell the agent not to resubmit. Return the report identity, submission time, and any request reference the operator can use to investigate. Keep transport diagnostics available to the operator.
+Without lookup or safe retry, tell the agent the outcome is unknown and not to resubmit. Preserve the report ID, timestamp, request reference if available, and transport diagnostics for operator investigation.
 
-Test with a lost response after acceptance. Check the external service for duplicate submissions, not just the returned message. Cancellation or worker loss can leave the same uncertainty. See [durable execution](durable-execution.md) for replay across restarts.
+If duplicates are forbidden and the service cannot deduplicate, atomically reserve the submission before sending. Keep that reservation across restarts. Block repeat sends unless the first attempt is known to have had no effect. Return the existing receipt on confirmed success.
+
+Simulate a lost response after acceptance. Repeat the call with a new call ID and confirm the service received only one request. See [durable execution](durable-execution.md) for replay.
 
 ## Make recoverable failures actionable
 
-- Return recoverable tool failures to the agent as useful error messages.
-- Do not terminate the harness over a correctable tool-use mistake.
-- Do not return only `"error"`.
-- Explain what went wrong.
-- Identify the input or condition that caused the failure.
-- Explain what the agent can change or do next, when recovery is possible.
-- For an invalid enum value, name the parameter and list its accepted values.
-- Do not leave the agent guessing which undocumented value the backend accepts.
-- Do not hide a failure or report an unsuccessful operation as successful.
+Return correctable errors to the agent rather than terminating the harness. Identify the failed operation, the offending input or condition, any known effects, and how to recover. For an invalid enum, name the parameter and list its accepted values. Never disguise a failed operation as success.
 
 For the `record_assessment` example, a rejected call with `outcome: "confirmed"` can return:
 
@@ -161,7 +152,7 @@ For the `record_assessment` example, a rejected call with `outcome: "confirmed"`
   "code": "invalid_argument",
   "parameter": "outcome",
   "received": "confirmed",
-  "acceptedValues": ["supported", "unsupported", "inconclusive"],
+  "acceptedValues": ["supported", "contradicted", "inconclusive"],
   "message": "Choose the outcome that matches your evidence and resubmit. No assessment was saved."
 }
 ```
@@ -184,21 +175,10 @@ Include a brief example when it resolves a likely misunderstanding. Keep the des
 
 ### Web search: a useful workflow behind a small interface
 
-The existing `web_search` interface accepts:
+The agent gives `web_search` a research objective, keyword queries, and optional constraints such as domain restrictions or a publication cutoff. It gets source URLs and Markdown evidence. The agent decides whether to answer, refine the search, or investigate conflicting evidence.
 
-- `objective`: the research goal and relevant context.
-- `search_queries`: the keyword queries.
-- Optional constraints, such as domain restrictions or a publication cutoff.
+A poor interface makes the agent coordinate the search service:
 
-It returns source URLs and substantive Markdown evidence that the agent can reason over.
-
-- The agent supplies the research goal and queries. The tool returns evidence for that research.
-- Creating requests, polling, and retrieving results are known mechanical steps. Asking the agent to perform them adds no research judgment.
-- Deciding whether the evidence answers the question depends on the goal and what the results reveal.
-- Keep that decision with the agent, which can refine the search, investigate conflicting evidence, or answer the question.
-- Completing more of the workflow inside the tool is useful only when it removes mechanics without taking over task-dependent judgment.
-
-A hypothetical poor interface exposes this mechanical sequence:
 
 ```text
 create search request
@@ -209,7 +189,7 @@ create search request
   → retrieve results
 ```
 
-The tool should perform these steps internally and return the evidence. The agent should not coordinate them merely to obtain a search result.
+Keep those steps inside the tool. Polling adds no research judgment. Deciding whether the evidence answers the question does.
 
 ### Finding submission: domain work instead of database records
 
@@ -223,38 +203,25 @@ The poor tool requires:
 - An unrestricted `outcome` string, although hidden backend validation accepts only four values.
 
 The agent attempts submission 14 times. Each rejection omits the accepted values.
+Each rejection omits the accepted values. The agent spends 14 attempts guessing how to submit its work.
 
-- The agent spends calls guessing implementation details instead of doing its research.
-- The tool exposes bookkeeping and hides part of its input contract.
-- The error messages do not help the agent correct its calls.
-
-For this scenario, the corrected interface asks the agent for:
-
-- A finding title.
-- A technical report.
-- Exact code locations.
-
-The runner handles:
-
-- The known target identity.
-- Citations and their records.
-- Review state.
-
+Ask for the finding, report, and exact source locations. The runner already knows the target and manages citations and review state. Moving database IDs into the report would shrink the schema without removing any bookkeeping.
 An agent-visible input schema for this corrected `submit_finding` tool:
 
 ```json
 {
   "type": "object",
   "properties": {
-    "title": { "type": "string", "description": "Name the finding." },
-    "report": { "type": "string", "description": "Explain the finding and its supporting evidence." },
+    "title": { "type": "string", "pattern": "\\S", "description": "Name the finding." },
+    "report": { "type": "string", "pattern": "\\S", "description": "Explain the finding and its supporting evidence." },
     "locations": {
       "type": "array",
-      "description": "Code locations supporting the finding, relative to the target repository.",
+      "minItems": 1,
+      "description": "Provide at least one supporting code location relative to the target repository.",
       "items": {
         "type": "object",
         "properties": {
-          "path": { "type": "string" },
+          "path": { "type": "string", "pattern": "\\S" },
           "startLine": { "type": "integer", "minimum": 1, "description": "First line, counted from 1." },
           "endLine": { "type": "integer", "minimum": 1, "description": "Last line, inclusive, at or after startLine." }
         },
@@ -268,14 +235,6 @@ An agent-visible input schema for this corrected `submit_finding` tool:
 }
 ```
 
-The backend checks location ranges against the target source. The agent supplies source locations, not database citation IDs.
+Required fields can still be empty. Reject blank text and missing locations in the backend even when provider schemas cannot express those constraints. Check each path and line range against the target revision. Valid coordinates do not prove the cited code supports the finding.
 
-The responsibilities determine which inputs belong in the contract:
-
-- The runner supplies the known target identity. Copying it through model output adds no decision and introduces another opportunity for error.
-- The agent supplies exact code locations as evidence. The runner creates citation records and links them to the finding.
-- The runner manages review state because submitting research does not require the agent to manage the review workflow.
-- If the task requires the agent to classify a finding, retain that input and explain its meaning and accepted values.
-- Hidden accepted values are a schema defect. Expose them rather than removing a useful input or making the agent guess.
-
-A smaller schema helps when it removes unnecessary caller responsibility. Renaming bookkeeping fields or hiding them in a report does not fix the boundary.
+Keep classifications the agent must decide and explain their allowed values. Let the runner create citation records and manage review state.

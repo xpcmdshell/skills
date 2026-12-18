@@ -2,11 +2,9 @@
 
 > **“I know kung-fu.” — Neo, *The Matrix***
 
-A skill transfers experience, taste, and expertise to the agent that loads it. Organize it around the problem or job to be done. Equip the agent to solve common cases quickly, handle edge cases, and follow a robust process for complex work.
+Organize the skill around the job to be done. Transfer the judgment needed to recognize situations, choose actions, and assess results without the author's conversation. Give common cases a direct path, explain exceptions, and teach a process for complex work.
 
-The result is a capability, not a collection of instructions. The agent should recognize situations, choose suitable actions, and judge results without the originating conversation.
-
-A skill combines prompt guidance with supporting files. Read [prompt-writing guidance](prompt-writing.md) before drafting or revising a skill. It explains how to supply task context, distinguish requirements from examples, remove irrelevant detail, and make success conditions explicit. This guide adds how to recover expertise, teach transferable judgment, and organize material for selective loading. You'll need to apply concepts from both to make a great skill.
+Read [prompt-writing guidance](prompt-writing.md) before drafting or revising a skill.
 
 ## 1. Establish the capability and recover the expertise
 

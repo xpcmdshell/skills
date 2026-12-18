@@ -18,6 +18,8 @@ Trace a representative assignment from the caller's request to the result:
 - **Completion:** What ends the run? If work is suspended, what resumes it?
 - **Acceptance:** What work could satisfy the literal instructions while missing the objective? What evidence would distinguish it from success?
 
+Explain the procedure in the prompt. Enforce critical constraints in code. For example, the refund tool must check approval for the order and amount. Call it directly with an unapproved amount and confirm rejection before payment. A compliant model run never exercises that guard.
+
 ## Start with the assignment
 
 Read the references for the work below before designing or changing the agent. Combine routes when the assignment spans them.

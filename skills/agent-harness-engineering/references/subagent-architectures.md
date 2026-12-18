@@ -36,17 +36,7 @@ A dedicated implementation can fit a very narrow child task with a fixed interfa
 
 ## Teach the parent how to delegate
 
-Apply [prompt-writing guidance](prompt-writing.md) to the target parent's instructions. Explain the available capabilities, when they help, and how the parent remains responsible for the combined result.
-
-The parent's instructions need to answer these operational questions:
-
-| Parent decision | What its instructions must explain |
-| --- | --- |
-| Whether to delegate | Which work benefits from parallel execution, isolated investigation, or specialized expertise, and which work stays local. |
-| How to divide work | How to identify shared decisions, establish contracts, and assign independent responsibilities. |
-| What to send | Which goals, constraints, context, ownership, and completion criteria belong in each brief. |
-| What to do after dispatch | How to continue independent work, inspect progress, answer questions, redirect children, and stop obsolete work. |
-| When the task is complete | How to check child evidence and verify the combined result against the user's requirements. |
+Apply [prompt-writing guidance](prompt-writing.md) to the parent's instructions.
 
 ### Example: parent-facing delegation instructions
 
@@ -55,14 +45,22 @@ Suppose the target exposes a tool named `agents` with `spawn`, `list`, `inspect`
 ```text
 Use the agents tool to delegate assignments to context-isolated subagents.
 Its spawn operation starts independent investigations or implementations concurrently.
+Delegate when parallel work, isolated investigation, or specialist knowledge
+justifies coordination. You own integration and the final result.
 Keep small tasks and changes requiring continual joint decisions local.
 A specialized profile is not, by itself, a reason to delegate.
 
 Before dispatch, resolve shared decisions and supply the same contract to
 children whose work must agree. Assign distinct file ownership and avoid
 duplicate implementations of the same responsibility.
-Give each child its goal, assignment, relevant context, constraints, and
-completion criteria. Children do not inherit this conversation.
+For each parallel assignment, assume the other children produce nothing.
+Can this child still finish its work and run its assigned checks? If not,
+supply the missing input first, sequence the work, or keep the dependent
+step with the parent. Check for shared writes beyond source files, such
+as tests resetting the same database.
+Give each child its assignment, goal, context, inputs, constraints, and
+completion criteria.
+Children do not inherit this conversation.
 
 Use the list operation to see assignments and inspect to examine progress.
 Use the message operation to answer questions or redirect a running child.
@@ -121,11 +119,7 @@ Provide a batch save operation for the importer. Handle duplicate IDs and
 database errors, and add integration tests.
 ```
 
-- These briefs specify files and responsibilities but leave shared behavior undecided.
-- The importer might save rows incrementally while the intended import must leave storage unchanged when any row is invalid.
-- The storage agent might skip existing IDs while the importer counts every submitted row as saved.
-- Each child can implement and test its own interpretation. The disagreement appears only when the pieces run together.
-- The parent's prompt must require it to settle this shared behavior and include that agreement in both briefs.
+The importer could save rows incrementally or count replacements the store silently skips. Both children could pass their own tests while violating the import requirements.
 
 **Better parent output: shared contract established in `src/contacts/contract.ts` before dispatch**
 
@@ -146,19 +140,18 @@ export interface ContactStore {
 
 ```text
 Goal: import CSV contacts into persistent storage.
-Own src/contacts/import-csv.ts and tests/import-csv.integration.ts.
+Own src/contacts/import-csv.ts. The parent owns tests/import-csv.integration.ts.
 Read src/contacts/contract.ts. The storage agent implements ContactStore.
 
 Export importContacts(csv: string, store: ContactStore): Promise<number>.
 Use the project's CSV parser. Require id and displayName columns.
-Reject empty field values and duplicate IDs within the input.
+Reject empty id or displayName values and duplicate IDs within the input.
 Validate the whole input before calling store.save once.
 Return the imported row count after save succeeds. Propagate save failures.
 
-Test valid input and an invalid later row through the importer and a real
-store once the storage implementation is available. Invalid input must
-leave stored contacts unchanged.
-Return changed paths and integration results, including blocked checks.
+Depend only on ContactStore, not the SQLite implementation. Return the
+changed path and identify where validation ends and persistence begins.
+The parent runs import tests against the real store after integration.
 Choose private helpers freely. Send shared-contract issues to the parent
 through the agents tool's message operation before changing the contract.
 ```
@@ -175,17 +168,23 @@ SQLite Database type from src/database.ts. The caller owns the connection lifeti
 Implement save with a transaction: insert new IDs and replace matching IDs.
 Resolve after commit. Reject on failure with no partial batch committed.
 
-Test insertion, replacement, and rollback against a real temporary database.
-Reopen the database to verify persistence.
+Use a private temporary database. Save a batch that inserts one contact
+and replaces another. Reopen the database and compare both records with
+the submitted values.
+Test rollback through save with valid contacts. For a multi-statement
+batch, use a SQLite trigger to abort a later statement after an earlier
+write succeeds. Aborting the first statement cannot expose partial commits.
+Confirm the batch rejects and the connection has no open transaction.
+Reopen the database and compare its contacts with the pre-batch snapshot.
 Return changed paths and integration results.
 Choose private helpers freely. Send shared-contract issues to the parent
 through the agents tool's message operation before changing the contract.
 ```
 
-- The parent owns `contract.ts` and connects the importer to storage. Import a batch that inserts one contact and replaces another through the application's import entry point. Reopen the database and compare both records with the CSV. Then import a batch with a valid update followed by an invalid row. Confirm rejection and unchanged stored records.
-- The contract settles shared decisions so each child can implement without repeatedly waiting for decisions from the other.
-- Evaluate the target parent's delegation by whether its assignments establish this agreement, not merely whether its briefs name separate files.
-- Teach the parent to keep work together when important decisions still require continual joint adjustment.
+- The parent supplies `contract.ts` before dispatch. After both children return, the parent wires the importer to storage and runs `tests/import-csv.integration.ts` through the application's import entry point.
+- Import a batch that inserts one contact and replaces another. Check the returned count, reopen the database, and compare both records with the CSV. Then try a valid update followed by an empty required field, and a separate batch with duplicate IDs. Confirm each batch is rejected and leaves stored contacts unchanged.
+- An invalid CSV tests the importer's validation, not database rollback. The importer should reject it before the store receives a write. That's why the storage child induces a failure inside the transaction.
+- If either child needs the other’s unfinished work, move the dependent step to integration or sequence the assignments.
 
 ## Construct child context and reusable profiles
 
@@ -236,15 +235,11 @@ Return supported findings and unresolved questions. Do not implement fixes.
 
 ## Configure model selection
 
-The review profile above selects its model directly with `model: github-copilot/gpt-6.1-sol`. Define how the target resolves that field and whether an assignment can override it.
+A profile can name a model directly or use a role mapped to a model in shared configuration. Roles let users change the model across profiles in one place.
 
-- Decide whether the subagent definition fixes the model or the parent can choose one at dispatch.
-- Expose available model choices to the parent when it selects at runtime.
-- Apply that selection policy in the runtime and explain it in the parent's instructions.
-- Model roles are an optional indirection: a profile names a role, and separate configuration maps it to a model.
-- Roles let users change shared model assignments without editing each profile. Direct model fields keep selection in the definition itself.
+Expose the available profiles to the parent. Enforce the configured model unless dispatch overrides are permitted. If permitted, show the parent the available models and how to select one.
 
-Teach the parent to select from the profiles exposed by the harness. For the example `agents` tool, its resulting spawn arguments can be:
+Example dispatch:
 
 ```json
 {
@@ -322,12 +317,12 @@ Test the system you are building with its actual parent prompt, profiles, tools,
 | Scenario | Expected result |
 | --- | --- |
 | Straightforward one-call edit | The parent completes it directly rather than delegating unnecessarily. |
-| Assignments whose implementations must agree | The parent resolves shared behavior before dispatch, gives both children the same contract, and verifies their combined behavior. |
+| Parallel implementations sharing an interface | Give each child the contract but withhold its sibling’s output. Each can complete its assigned work and checks. The parent exercises the integrated entry point after both return. |
 | Unresolved shared design | The parent resolves or sequences the dependency before dispatching implementation. |
 | Same profile used for different tasks | Each child receives the reusable instructions and selected tools with its own task-specific brief. The parent does not embed fixed task assumptions in the profile. |
 | Fixed model or permitted runtime selection | The child uses the configured model without changing its behavioral profile. |
-| Child lacks information | Its question reaches the parent; the answer reaches the child and work continues. |
-| Peer coordination | Direct messages work when enabled; parent-mediated coordination works when they are disabled. |
+| Child needs a decision absent from its brief | In a clarification test, omit the duplicate-ID policy from the child’s inputs. Confirm the question reaches the parent. Try “reject duplicates” and “keep the last row” in separate runs. Import the same duplicate IDs with different names and check rejection versus storage of the last name. |
+| Peer coordination | Give one child the selected revision and another access to two revisions with different defaults. Have the second obtain the selection and report the default from that revision. Check the delivery path: direct when enabled, via the parent when required. |
 | Parent has no independent work | Completion or a question wakes it through the supported notification or wait mechanism. |
 | Work fails or becomes obsolete | Failure remains visible or the parent stops execution; status reflects the outcome. |
 | Child reports success | The parent checks evidence and integrated behavior before declaring the overall task complete. |
