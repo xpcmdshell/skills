@@ -1,7 +1,5 @@
 # Context and perception
 
-Imagine the agent in a closed room. It has the material on its desk, controls for acting outside the room, and displays showing selected observations. Walk through its assignment from inside that room. Which different outside states look identical to the agent but require different decisions?
-
 ## Design actions and observations together
 
 For each consequential decision, identify the facts the agent needs, how it can obtain them, and what each observation establishes.
@@ -15,7 +13,7 @@ For each consequential decision, identify the facts the agent needs, how it can 
 
 If two states require the same action, distinguishing them may add no value. An expense agent need not diagnose a transport failure that its submission tool can safely resolve. If it must decide whether to resubmit, it needs evidence about the submission. See [uncertain outcomes](tool-design.md#make-external-effects-observable).
 
-## Decide how information enters the room
+## Decide how the agent receives information
 
 - **Supply known inputs.** Give a review agent the requested scope, base and head revisions, and access to the corresponding source. Don't make it rediscover identities the caller already resolved.
 - **Enable investigation.** Give it ways to locate related implementations, trace callers, and inspect relevant history. Choosing which relationships matter is part of the review.

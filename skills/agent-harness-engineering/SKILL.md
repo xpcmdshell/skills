@@ -1,25 +1,38 @@
 ---
 name: agent-harness-engineering
-description: "Build, extend, and improve AI agents, including the skills, prompts, tools, and integrations they use. Use when writing or revising agent skills or system prompts; creating or improving agent tools, plugins, or extensions; adding capabilities to an existing agent or harness; designing subagent delegation or coordination; designing execution loops, agent workflows, fan-out and result collection, group chat, termination or artifact validation; implementing tool discovery, programmatic tool calling, context management, compaction, prompt caching, memory, or execution recovery; or choosing SDKs and model providers for an agent application. Applies to individual improvements in existing systems as well as new agents and custom harnesses."
+description: "Build, extend, and improve AI agents, including the skills, prompts, tools, and integrations they use. Use when diagnosing unexpected agent behavior, repeated actions, missing evidence, or premature completion; writing or revising agent skills or system prompts; creating or improving agent tools, plugins, or extensions; adding capabilities to an existing agent or harness; designing subagent delegation or coordination; designing execution loops, agent workflows, fan-out and result collection, group chat, termination or artifact validation; implementing tool discovery, programmatic tool calling, context management, compaction, prompt caching, memory, or execution recovery; or choosing SDKs and model providers for an agent application. Applies to individual improvements in existing systems as well as new agents and custom harnesses."
 ---
 
 # Agent harness engineering
 
-**Design from the receiving agent's perspective.** It can act only on the context and capabilities it actually receives—not the developer's understanding of the system. Shape the design around its job and desired outcome, whether adding one tool to an existing harness or building a new agent application.
+## Reason from inside the agent's room
 
-Tools, prompts, skills, and subagent coordination are parts of that same design. Their contracts must agree: instructions cannot rely on context the agent never receives or capabilities the harness does not provide.
+Imagine the agent in a closed room. It has the material on its desk, controls for acting outside the room, and displays showing selected observations. Walk through its assignment from inside that room. Which different outside states look identical to the agent but require different decisions?
 
-For a new agent, start with a representative assignment and the outcome its caller needs. Trace how the work can proceed:
+For example, a search displays “no matches” both when every source was checked and when one source was inaccessible. The agent cannot tell whether to report an absence or a gap in coverage. Telling it to search more carefully won't reveal which sources were checked.
+
+Trace a representative assignment from the caller's request to the result:
 
 - **Decisions:** Which steps can the application specify already? Where does the next action depend on judgment about new evidence?
 - **Perception and action:** What does the agent know at each decision? What can it do, and how can it observe the consequences?
-- **Completion:** What ends the run? What evidence, if any, does the caller require before accepting the result?
+- **Completion:** What ends the run? If work is suspended, what resumes it?
+- **Acceptance:** What work could satisfy the literal instructions while missing the objective? What evidence would distinguish it from success?
 
-Apply these questions at each level. An application can dispatch a fixed set of assignments while each worker freely investigates its own task.
+## Start with the assignment
 
-For new agents, read [Agent execution](references/agent-execution.md) first, even when the user has selected an SDK. Establish real model access and prefer a suitable existing harness. Build a custom harness when requirements exceed existing options and their extension points.
+Read the references for the work below before designing or changing the agent. Combine routes when the assignment spans them.
 
-Read the references that match the work before designing or making changes. Load multiple references when needed, not the whole collection by default.
+- **Build a new agent**, even with a specified SDK: read [execution](references/agent-execution.md), [perception](references/context-and-perception.md), and [termination and acceptance](references/termination-and-acceptance.md). Establish real model access. Prefer an existing harness unless its extension points cannot meet the requirements.
+- **Diagnose or improve behavior:** read [execution](references/agent-execution.md) and [perception](references/context-and-perception.md) before choosing a fix. Locate the decision where behavior diverged from the goal. Compare what the model received, what it requested, what happened, and what it saw next. If the user suggests a prompt fix, first check whether the agent could have made the intended decision with the evidence and tools it had.
+- **Add or change a capability:** use the component index below. Trace how the agent discovers the capability, invokes it, and interprets success, partial results, and failure.
+- **Write or revise instructions:** read [prompt writing](references/prompt-writing.md). For a skill, also read [writing skills](references/writing-skills.md). Check the instructions against the inputs and tools the recipient actually receives.
+- **Coordinate multiple agents:** read [orchestration](references/orchestration-patterns.md). If a model manages children, also read [subagent architectures](references/subagent-architectures.md). Apply the new-agent route to workers you build, even when application code dispatches them.
+
+## Follow the evidence to the component
+
+For example, if an agent repeats a search, check whether the result omitted the evidence ([tool design](references/tool-design.md)), a later summary dropped it ([compaction](references/compaction.md)), or the second search tested a different claim. Repetition alone doesn't establish a defect.
+
+Load the references that match the decisions you face, not the entire collection.
 
 | When working on | Read |
 | --- | --- |
